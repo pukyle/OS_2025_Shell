@@ -1,20 +1,27 @@
-TARGET 	= my_shell
-CC     	= gcc
-FLAGS  	= -Wall
-OBJ    	= builtin.o command.o shell.o
+TARGET  = my_shell
+CC      = gcc
+CFLAGS  = -Wall -g
+# -g adds debugging information, helpful for gdb
+# -Wall enables all common warnings
+
+OBJ     = builtin.o command.o shell.o
 INCLUDE = ./include/
-SRC		= ./src/
+SRC     = ./src/
 
-all: $(TARGET) 
+# Default target
+all: $(TARGET)
 
-$(TARGET): my_shell.c $(OBJ) 
-	$(CC) $(FLAGS) -o $(TARGET) $(OBJ) $<
+# Link the executable
+$(TARGET): my_shell.c $(OBJ)
+	$(CC) $(CFLAGS) -o $(TARGET) my_shell.c $(OBJ)
 
-%.o: ${SRC}%.c ${INCLUDE}%.h
-	$(CC) $(FLAGS) -c $<
+# Compile object files
+# Note: This rule says "look for .c in src/ and .h in include/"
+%.o: $(SRC)%.c $(INCLUDE)%.h
+	$(CC) $(CFLAGS) -c $<
 
 .PHONY: clean
+
+# Clean up build artifacts
 clean:
-	rm -f ${TARGET} *.o out*
-clean_obj:
-	rm -f *.o
+	rm -f $(TARGET) *.o

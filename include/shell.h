@@ -3,9 +3,8 @@
 
 #include "command.h"
 
-int spawn_proc(struct cmd_node *);
-int fork_cmd_node(struct cmd *cmd);
-void redirection(struct cmd_code *cmd);
+int execute_command(struct cmd_node *current_cmd, int input_fd, int output_fd);
+int execute_pipeline(struct cmd *cmd);
 void shell();
 
 #endif

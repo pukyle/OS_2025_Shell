@@ -6,129 +6,157 @@
 #include <sys/types.h>
 #include <dirent.h>
 #include <fcntl.h>
+#include <errno.h> 
 #include "../include/builtin.h"
 
-
+// ======================= Helper Functions =======================
 
 /**
  * @brief 
- * Determine whether cmd is a built-in command
- * @param cmd Command structure
- * @return int 
- * If command is built-in command return function number
- * If command is external command return -1 
+ * Check if a command is a built-in command.
  */
 int searchBuiltInCommand(struct cmd_node *cmd)
 {
-	for (int i = 0; i < num_builtins(); ++i){
-		if (strcmp(cmd->args[0], builtin_str[i]) == 0){
-			return i;
-		}
-	}
-	return -1;
+    if (!cmd || !cmd->args[0]) return -1;
+
+    int count = num_builtins();
+    for (int i = 0; i < count; ++i) {
+        if (strcmp(cmd->args[0], builtin_str[i]) == 0) {
+            return i;
+        }
+    }
+    return -1;
 }
+
 /**
- * @brief Execute built-in command
- * 
- * @param status Choose which built-in command to execute
- * @param cmd Command structure
- * @return int 
- * Return execution status
+ * @brief Execute the corresponding built-in function.
  */
-int execBuiltInCommand(int status,struct cmd_node *cmd){
-	status = (*builtin_func[status])(cmd->args);
-	return status;
+int execBuiltInCommand(int index, struct cmd_node *cmd) {
+    // Validate index and execute using function pointer
+    if (index < 0 || index >= num_builtins()) return -1;
+    return (*builtin_func[index])(cmd->args);
 }
+
+// ======================= Built-in Implementations =======================
 
 int help(char **args)
 {
-	int i;
-    printf("--------------------------------------------------\n");
-  	printf("My Little Shell!!\n");
-	printf("The following are built in:\n");
-	for (i = 0; i < num_builtins(); i++) {
-    	printf("%d: %s\n", i, builtin_str[i]);
-  	}
-    printf("--------------------------------------------------\n");
-	return 1;
+    // Custom welcome message and help list
+    printf("\n");
+    printf("  === Welcome to MyShell (OS Lab 2) ===\n");
+    printf("  Type program names and arguments, then hit enter.\n");
+    printf("  The following are built-in commands you can use:\n");
+    printf("\n");
+    
+    for (int i = 0; i < num_builtins(); i++) {
+        printf("    -> %s\n", builtin_str[i]);
+    }
+    
+    printf("\n  Use the 'man' command for information on other programs.\n");
+    printf("  ========================================\n\n");
+    return 1;
 }
+
 // ======================= requirement 2.1 =======================
 int cd(char **args)
 {
-	if (args[1] == NULL) {
-    	fprintf(stderr, "lsh: expected argument to \"cd\"\n");
-  	} else {
-    	if (chdir(args[1]) != 0)
-      		perror("lsh");
-	}
-	return 1;
+    // If no path is provided, print an error message
+    if (args[1] == NULL) {
+        fprintf(stderr, "MyShell: cd: missing argument\n");
+    } else {
+        // Attempt to change directory
+        if (chdir(args[1]) != 0) {
+            // Print error with custom prefix and reason
+            fprintf(stderr, "MyShell: cd: %s: %s\n", args[1], strerror(errno));
+        }
+    }
+    return 1;
 }
 // ===============================================================
 
 int pwd(char **args)
 {
-	char cwd[BUF_SIZE];
-    if (getcwd(cwd, sizeof(cwd)) != NULL) {
-        printf("%s\n", cwd);
+    char buffer[BUF_SIZE];
+    // Retrieve and print current working directory
+    if (getcwd(buffer, sizeof(buffer)) != NULL) {
+        printf("%s\n", buffer);
     } else {
-        perror("pwd");
+        perror("MyShell: pwd failed");
     }
     return 1;
 }
 
 int echo(char **args)
 {
-	bool newline = true;
-	for (int i = 1; args[i]; ++i) {
-		if (i == 1 && strcmp(args[i], "-n") == 0) {
-			newline = false;
-			continue;
-		}
-		printf("%s", args[i]);
-		if (args[i + 1])
-			printf(" ");
-	}
-	if (newline)
-		printf("\n");
+    bool no_newline = false;
+    int start_index = 1;
 
-	return 1;
+    // Check for the "-n" flag (no newline)
+    if (args[1] && strcmp(args[1], "-n") == 0) {
+        no_newline = true;
+        start_index = 2;
+    }
+
+    // Loop through and print arguments
+    for (int i = start_index; args[i] != NULL; ++i) {
+        printf("%s", args[i]);
+        // Add a space if it's not the last argument
+        if (args[i + 1] != NULL) {
+            printf(" ");
+        }
+    }
+
+    if (!no_newline) {
+        printf("\n");
+    }
+
+    return 1;
 }
 
 int exit_shell(char **args)
 {
-	return 0;
+    printf("Exiting MyShell... Goodbye!\n");
+    return 0; // Returning 0 terminates the main loop in shell.c
 }
 
 int record(char **args)
 {
-	if (history_count < MAX_RECORD_NUM) {
-		for (int i = 0; i < history_count; ++i)
-			printf("%2d: %s\n", i + 1, history[i]);
-	} else {
-		for (int i = history_count % MAX_RECORD_NUM; i < history_count % MAX_RECORD_NUM + MAX_RECORD_NUM; ++i)
-			printf("%2d: %s\n", i - history_count % MAX_RECORD_NUM + 1, history[i % MAX_RECORD_NUM]);
-	}
-	return 1;
+    // Print command history with index [N]
+    if (history_count < MAX_RECORD_NUM) {
+        for (int i = 0; i < history_count; ++i) {
+            printf("[%d] %s\n", i + 1, history[i]);
+        }
+    } else {
+        // Handle circular buffer display
+        int start = history_count % MAX_RECORD_NUM;
+        for (int i = 0; i < MAX_RECORD_NUM; ++i) {
+            int idx = (start + i) % MAX_RECORD_NUM;
+            printf("[%d] %s\n", (history_count - MAX_RECORD_NUM + i + 1), history[idx]);
+        }
+    }
+    return 1;
 }
 
+// ======================= Function Mappings =======================
+
 const char *builtin_str[] = {
- 	"help",
- 	"cd",
-	"pwd",
-	"echo",
- 	"exit",
- 	"record",
+    "help",
+    "cd",
+    "pwd",
+    "echo",
+    "exit",
+    "record",
 };
 
 const int (*builtin_func[]) (char **) = {
-	&help,
-	&cd,
-	&pwd,
-	&echo,
-	&exit_shell,
-  	&record,
+    &help,
+    &cd,
+    &pwd,
+    &echo,
+    &exit_shell,
+    &record,
 };
 
 int num_builtins() {
-	return sizeof(builtin_str) / sizeof(char *);
+    return sizeof(builtin_str) / sizeof(char *);
 }
