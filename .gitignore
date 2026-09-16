@@ -1,0 +1,5 @@
+my_shell
+*.o
+out.txt
+__pycache__/
+.vscode/
